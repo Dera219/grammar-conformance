@@ -1,0 +1,12 @@
+I think this comes from the adaptive token mask cache. The cache for a position in the root rule is built with `is_root_rule = true` ([grammar_compiler.cc#L1329](https://github.com/mlc-ai/xgrammar/blob/bd24341c1d2e850d5088acde13dec4a5f1a736ee/cpp/grammar_compiler.cc#L1329), and [#L1104](https://github.com/mlc-ai/xgrammar/blob/bd24341c1d2e850d5088acde13dec4a5f1a736ee/cpp/grammar_compiler.cc#L1104) for the lazy path), and in that case `AdaptCacheWithLookahead` moves every uncertain token into the rejected list ([#L160-L161](https://github.com/mlc-ai/xgrammar/blob/bd24341c1d2e850d5088acde13dec4a5f1a736ee/cpp/grammar_compiler.cc#L160-L161)), since nothing can follow the root rule. That holds for the outermost root, but when the root rule refers to itself, a nested root does have something after it: the rest of the enclosing root.
+
+That fits the repro. At `{"x":{`, the token `}` ends the inner root inside the token, so the cache accepts it, while `}}` runs past the end of the inner root, so it is uncertain, and the root rule turns it into a rejection. With the recursion in a child rule, the same token stays uncertain, is checked against the stack at runtime, and is allowed.
+
+To check, I built bd24341c with `false` passed at both call sites (and `[[maybe_unused]]` on `root_rule_id`):
+
+- Both snippets above print `True` for `}}`, and `}}` is allowed at every depth in the vocabulary without a single `}`.
+- `tests/python/test_grammar_matcher_{basic,ebnf,json,json_schema,regex,structural_tag}.py`, `test_recursion_depth.py` and `test_token_bitmask_operations.py`: 298 passed, 200 skipped, the same as unpatched (the skipped tests need `HF_TOKEN`, which I don't have set).
+- I walked the Qwen2.5 tokenization of 1,900 valid instances from the draft 2020-12 JSON-Schema-Test-Suite and compared the mask with `accept_string` for the canonical token and a random sample of the vocabulary at each step. Unpatched, it finds 12 disagreements, all this bug, on the suite's one root-recursive schema (`unevaluatedProperties + single cyclic ref`). Patched, it finds none, and no token became newly allowed that the matcher rejects.
+- `fill_next_token_bitmask` time per token along a few outputs with the Qwen2.5 tokenizer was the same within noise.
+
+Passing `false` everywhere is the bluntest version. Passing `true` only when no rule refers to the root rule would keep the current cache for every grammar this bug cannot affect.
