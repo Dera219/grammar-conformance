@@ -1,0 +1,9 @@
+.venv/
+.venv-main/
+vendor/JSON-Schema-Test-Suite/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+results/*.json
+!results/.gitkeep

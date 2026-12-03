@@ -1,0 +1,25 @@
+[project]
+name = "grammar-conformance"
+version = "0.1.0"
+description = "Differential conformance testing of structured-output grammar engines against JSON Schema"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["jsonschema[format-nongpl]>=4.23"]
+
+[project.optional-dependencies]
+engines = ["xgrammar", "llguidance", "outlines-core"]
+dev = ["pytest", "mypy", "ruff", "types-jsonschema"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# Catching every exception is deliberate where an engine refusal or crash must be recorded, not raised.
+ignore = ["BLE001"]
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["xgrammar.*", "llguidance.*", "outlines_core.*"]
+ignore_missing_imports = true
