@@ -19,12 +19,25 @@ Each instance is written several ways that RFC 8259 treats as the same value: me
 
 The oracle is python-jsonschema (Draft 2020-12). For the suite's `format-*.json` files, the suite's own verdict is the oracle, because python-jsonschema's format checkers are looser than the suite. The oracle also re-checks every respelling, so a writer bug cannot change a value without being caught.
 
+## Token-mask consistency
+
+The byte-level run cannot see bugs in an engine's token mask, which is the part that runs during decoding. `grammar_conformance.maskrun` loads a real tokenizer (Qwen2.5 by default) and walks the canonical tokenization of every valid instance that the engine accepts byte by byte. At each step it compares the engine's bitmask with the same engine's byte path over the canonical token plus a random sample of the vocabulary:
+
+| outcome | meaning |
+|---|---|
+| `mask_blocks` | the mask forbids a token whose bytes the engine itself accepts |
+| `mask_leaks` | the mask allows a token whose bytes the engine itself rejects |
+| `canonical_blocked` | the tokenizer's own tokenization of a valid output hits a masked token, or EOS is masked at the end |
+
+Both sides come from one engine and one compiled schema, so a disagreement is a defect whatever the engine's JSON Schema semantics. `reports/` holds minimal reproductions of what it found.
+
 ## Run
 
 ```bash
 uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -e ".[engines,dev]"
 git clone --depth 1 https://github.com/json-schema-org/JSON-Schema-Test-Suite vendor/JSON-Schema-Test-Suite
 .venv/bin/python -m grammar_conformance.run --timeout 20
+.venv/bin/python -m grammar_conformance.maskrun   # token-mask layer, ~40 min on a laptop
 .venv/bin/python -m pytest -q
 ```
 
