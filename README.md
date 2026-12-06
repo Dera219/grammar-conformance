@@ -31,6 +31,11 @@ The byte-level run cannot see bugs in an engine's token mask, which is the part 
 
 Both sides come from one engine and one compiled schema, so a disagreement is a defect whatever the engine's JSON Schema semantics. `reports/` holds minimal reproductions of what it found.
 
+## Findings
+
+- **xgrammar: the token mask forbids a valid token when the root rule refers to itself** ([mlc-ai/xgrammar#1127](https://github.com/mlc-ai/xgrammar/issues/1127)). With a root `"$ref": "#"`, the mask leaves out `}}` after `{"x":{` although `accept_token` takes it. The cause is the adaptive token mask cache, which treats every position in the root rule as the end of the output. Found by the token-mask layer on 0.2.9 and main (bd24341c). Reproductions are in [`reports/`](reports/), and the root-cause analysis with a tested patch is in [`reports/xgrammar-1127-comment-cause.md`](reports/xgrammar-1127-comment-cause.md).
+- The byte-level disagreements on the test suite that I checked were already reported upstream, for example escaped member names ([llguidance#418](https://github.com/guidance-ai/llguidance/issues/418), [xgrammar#1074](https://github.com/mlc-ai/xgrammar/issues/1074)), `enum`/`const` strings matched by spelling ([xgrammar#1112](https://github.com/mlc-ai/xgrammar/issues/1112)) and numbers matched by spelling rather than value ([xgrammar#1120](https://github.com/mlc-ai/xgrammar/issues/1120)).
+
 ## Run
 
 ```bash
@@ -41,7 +46,7 @@ git clone --depth 1 https://github.com/json-schema-org/JSON-Schema-Test-Suite ve
 .venv/bin/python -m pytest -q
 ```
 
-Results go to `results/results.json`, with engine versions, settings and the suite commit.
+Results go to `results/results.json`, with engine versions, settings and the suite commit. The findings above used suite commit e2a68a15.
 
 ## Notes on reading results
 

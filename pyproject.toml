@@ -17,6 +17,10 @@ line-length = 120
 # Catching every exception is deliberate where an engine refusal or crash must be recorded, not raised.
 ignore = ["BLE001"]
 
+[tool.ruff.lint.per-file-ignores]
+# Kept byte-for-byte as posted in mlc-ai/xgrammar#1127.
+"reports/issue_snippet_*.py" = ["I001"]
+
 [tool.mypy]
 strict = true
 

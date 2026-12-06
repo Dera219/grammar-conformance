@@ -7,3 +7,4 @@ __pycache__/
 .ruff_cache/
 results/*.json
 !results/.gitkeep
+vendor/docs/
